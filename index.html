@@ -113,6 +113,9 @@ details.week > summary { cursor: pointer; list-style: none; padding: 14px 16px; 
 details.week > summary::-webkit-details-marker { display: none; }
 details.week > summary h3 { font-size: 1.15rem; }
 details.week .body { padding: 0 16px 8px; }
+.dots { display: inline-flex; gap: 3px; } .dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.dots i.type-easy { background: var(--series-1); } .dots i.type-long, .dots i.type-race { background: var(--river); } .dots i.type-quality { background: var(--bad); } .dots i.type-cross { background: var(--series-2); }
+
 .meter { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; flex: 1 1 120px; min-width: 80px; }
 .meter > b { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
 
@@ -300,32 +303,23 @@ button.ghost { background: transparent; color: var(--river); }
 
 <!-- GEZONDHEID -->
 <section class="view" id="v-gezondheid" hidden>
-  <h2>Gezondheid en herstel</h2>
+  <div class="row" style="justify-content:space-between"><h2>Gezondheid en herstel</h2><span class="small muted" id="healthSrc"></span></div>
   <div class="grid" id="healthStats"></div>
   <div class="card">
-    <h3 style="margin-bottom:10px">Ochtendmeting invoeren</h3>
-    <form class="log" id="healthForm">
-      <label class="f">Datum<input type="date" id="hDate" required></label>
-      <label class="f">Rusthartslag<input type="number" id="hRhr" min="30" max="110" inputmode="numeric" placeholder="bpm"></label>
-      <label class="f">HRV<input type="number" id="hHrv" min="5" max="250" inputmode="numeric" placeholder="ms"></label>
-      <label class="f">Slaap<input type="number" id="hSleep" min="0" max="14" step="0.25" inputmode="decimal" placeholder="uur"></label>
-      <label class="f">Gewicht<input type="number" id="hWeight" min="40" max="150" step="0.1" inputmode="decimal" placeholder="kg"></label>
-      <label class="f">Gevoel<select id="hFeel"><option value="">—</option><option value="5">5 · top</option><option value="4">4 · goed</option><option value="3">3 · gewoon</option><option value="2">2 · moe</option><option value="1">1 · slecht</option></select></label>
-      <label class="f" style="grid-column:1/-1">Pijntjes / notitie<input id="hNote" placeholder="bv. lichte stijfheid linkerkuit"></label>
-      <div class="row" style="grid-column:1/-1"><button type="submit">Opslaan</button><span id="hMsg" class="small muted"></span></div>
-    </form>
+    <div class="row" style="justify-content:space-between"><h3>HRV</h3><div class="legend"><span><i style="background:var(--dike)"></i>gem. 7 dagen</span><span><i class="box" style="background:var(--surface-2);height:10px"></i>jouw normaal (60 d)</span></div></div>
+    <div class="chartbox"><canvas id="cHrv" role="img" aria-label="HRV met 7-daags gemiddelde en normale bandbreedte"></canvas></div>
+    <p class="small muted">Hoger is beter. Zakt het 7-daags gemiddelde onder de band, dan herstel je minder goed dan normaal.</p>
   </div>
   <div class="card">
-    <h3>Rusthartslag</h3>
-    <div class="chartbox"><canvas id="cRhr" role="img" aria-label="Rusthartslag"></canvas></div>
+    <div class="row" style="justify-content:space-between"><h3>Rusthartslag</h3><div class="legend"><span><i style="background:var(--bad)"></i>gem. 7 dagen</span><span><i class="box" style="background:var(--surface-2);height:10px"></i>jouw normaal (60 d)</span></div></div>
+    <div class="chartbox"><canvas id="cRhr" role="img" aria-label="Rusthartslag met 7-daags gemiddelde en normale bandbreedte"></canvas></div>
+    <p class="small muted">Lager is beter. Een paar dagen boven de band wijst op vermoeidheid, stress of een opkomende verkoudheid.</p>
   </div>
   <div class="card">
-    <h3>HRV</h3>
-    <div class="chartbox"><canvas id="cHrv" role="img" aria-label="HRV"></canvas></div>
+    <div class="row" style="justify-content:space-between"><h3>Slaap</h3><div class="legend"><span><i class="box" style="background:var(--series-1)"></i>uren</span><span><i style="background:var(--ink-3)"></i>7 uur</span></div></div>
+    <div class="chartbox"><canvas id="cSleep" role="img" aria-label="Slaap per nacht"></canvas></div>
   </div>
-  <div class="card"><h3>Logboek</h3><div class="scroll"><table id="healthTable"></table></div>
-    <div class="row" style="margin-top:10px"><button class="ghost" id="hCopy">Kopieer als JSON</button><span class="small muted" id="hCopyMsg"></span></div>
-  </div>
+  <details class="card"><summary style="cursor:pointer;font-weight:600">Metingen laatste 14 dagen</summary><div class="scroll" style="margin-top:8px"><table id="healthTable"></table></div></details>
 </section>
 
 <!-- NIEUWS -->
@@ -631,7 +625,7 @@ function renderVerdict(verdict, cls) {
   const col = css("--" + cls), r = 30, c = 2 * Math.PI * r;
   el.className = "verdict " + cls;
   el.innerHTML = `<div><div class="label" style="color:inherit;opacity:.8">Advies · ${DOW[S.today.getDay()]} ${dShort(S.today)} · nog ${Math.max(0, days)} dagen</div>
-      <div class="big">${esc(verdict)}</div><div class="sub">${rd.why.length ? "Let op: " + esc(rd.why.slice(0, 2).join(", ")) : "Geen signalen van vermoeidheid"}${rd.recent ? "" : " · geen recente ochtendmeting"}</div></div>
+      <div class="big">${esc(verdict)}</div><div class="sub">${rd.why.length ? "Let op: " + esc(rd.why.slice(0, 2).join(", ")) : "Geen signalen van vermoeidheid"}${rd.recent ? "" : (hasHealth() ? " · geen recente meting" : "")}</div></div>
     <svg viewBox="0 0 74 74" role="img" aria-label="Paraatheid ${rd.v} van 100"><circle cx="37" cy="37" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="7"/>
       <circle cx="37" cy="37" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * rd.v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 37 37)"/>
       <text x="37" y="43" text-anchor="middle" font-size="19" font-weight="700" fill="${col}" font-family="${css("--f-display")}">${rd.v}</text></svg>`;
@@ -722,7 +716,7 @@ function renderBrief() {
   if (hE) parts.push(`HRV ${Math.round(hE.hrv)} ms (gem. ${hB ? Math.round(hB) : "—"}${hB ? `, ${Math.round((hE.hrv / hB - 1) * 100)}%` : ""}${hrvTrend ? `, ${hrvTrend}` : ""})`);
   if (rE) parts.push(`rusthartslag ${rE.rhr} (gem. ${rB ? Math.round(rB) : "—"})`);
   if (sE) parts.push(`slaap ${sE.sleep_h.toFixed(1).replace(".", ",")} u`);
-  const gezTxt = parts.length ? parts.join(", ") + "." : "Geen recente meting. Vul je ochtendmeting in bij Gezondheid.";
+  const gezTxt = parts.length ? parts.join(", ") + "." : hasHealth() ? "Geen meting van de laatste 2 dagen." : "Geen gezondheidsdata in deze versie; advies op basis van belasting.";
   const healthFlags = [hrvLow, rhrHigh, sleepLow].filter(Boolean).length;
   // --- Oordeel
   let verdict, cls;
@@ -787,9 +781,10 @@ function renderPlan() {
     const past = new Date(mon.getTime() + 7 * DAY) <= S.today, cur = w.start === curMon;
     const pct = plannedKm ? Math.min(100, doneKm / plannedKm * 100) : 0;
     const phaseCls = { Herstel: "good", Taper: "river", Specifiek: "warn" }[w.phase] || "";
-    return `<details class="week" ${cur ? "open" : ""}>
+    const open = cur || (!(S.plan.weeks || []).some(x => x.start === curMon) && w === (S.plan.weeks || []).find(x => parseD(x.start) > S.today));
+    return `<details class="week" ${open ? "open" : ""}>
       <summary><h3>Week ${w.week}</h3><span class="small muted">${dShort(mon)} – ${dShort(new Date(mon.getTime() + 6 * DAY))}</span>${w.phase ? `<span class="chip ${phaseCls}">${esc(w.phase)}</span>` : ""}${cur ? `<span class="chip river">deze week</span>` : ""}
-        <span style="margin-left:auto" class="num small">${past || cur ? `${doneKm.toFixed(0)} / ` : ""}${plannedKm.toFixed(0)} km</span>
+        <span class="dots" aria-hidden="true">${w.sessions.filter(x => x.type !== "rest").map(x => `<i class="type-${esc(x.type)}" title="${esc(x.title)}"></i>`).join("")}</span><span style="margin-left:auto" class="num small">${past || cur ? `${doneKm.toFixed(0)} / ` : ""}${plannedKm.toFixed(0)} km</span>
         ${past || cur ? `<span class="meter"><b style="width:${pct}%"></b></span>` : ""}</summary>
       <div class="body">${w.sessions.map(s => sessionRow(s, true)).join("")}</div></details>`;
   }).join("") || `<p class="muted">Nog geen schema. Importeer je ProRun-trainingen hieronder.</p>`;
@@ -851,6 +846,10 @@ function readiness() {
   if (acwr > 1.5) { v -= 25; why.push("belasting stijgt hard"); } else if (acwr > 1.3) { v -= 15; why.push("belasting stijgt snel"); }
   const recent = h && h.last && (S.today - parseD(h.last.date)) / DAY <= 2;
   if (recent) for (const f of h.flags) { v -= 15; why.push(f.replace(/\.$/, "").toLowerCase()); }
+  if (h) { const e = healthEntries().slice(-7), av = k => { const x = e.map(y => y[k]).filter(y => y != null); return x.length >= 4 ? x.reduce((p, q) => p + q, 0) / x.length : null; };
+    const h7 = av("hrv"), r7 = av("rhr");
+    if (h7 && h.hB && h7 < h.hB * 0.9) { v -= 10; why.push(`HRV-week ${Math.round((1 - h7 / h.hB) * 100)}% onder normaal`); }
+    if (r7 && h.rB && r7 > h.rB + 2) { v -= 10; why.push(`rusthartslag-week ${(r7 - h.rB).toFixed(0)} slagen hoger`); } }
   v = Math.max(0, Math.min(100, Math.round(v)));
   return { v, why, recent, cls: v >= 75 ? "good" : v >= 50 ? "warn" : "bad" };
 }
@@ -890,7 +889,7 @@ function renderAnalysis() {
   const rd = readiness();
   $("#gReady").innerHTML = svgRing(rd.v, css("--" + rd.cls));
   $("#gReadyTxt").innerHTML = (rd.why.length ? "Omlaag door: " + esc(rd.why.join(", ")) + "." : "Geen signalen van vermoeidheid.") +
-    (rd.recent ? "" : " Geen gezondheidsmeting van de laatste 2 dagen; score gebaseerd op belasting alleen.") + " Eigen indicatie, geen medisch oordeel.";
+    (rd.recent ? "" : (hasHealth() ? " Geen meting van de laatste 2 dagen;" : "") + " Score op basis van belasting.") + " Eigen indicatie, geen medisch oordeel.";
   const wk = weekBuckets(1)[0], mon = mondayOf(S.today), pk = planWeekKm(mon), pl = planWeekLong(mon);
   const bullet = (lbl, v, t, unit) => { const max = Math.max(v, t || 0) * 1.15 || 1;
     return `<div class="bullet"><div class="bl"><span>${lbl}</span><b class="num">${v.toFixed(0)}${t ? ` / ${t.toFixed(0)}` : ""} ${unit}</b></div><div class="track"><div class="bar" style="width:${(v / max * 100).toFixed(1)}%"></div>${t ? `<div class="tgt" style="left:${(t / max * 100).toFixed(1)}%"></div>` : ""}</div></div>`; };
@@ -977,23 +976,40 @@ function renderHeatmap() {
     <div class="dl">${["ma", "", "wo", "", "vr", "", "zo"].map(x => `<span>${x}</span>`).join("")}</div><div class="heat">${cells.join("")}</div></div>`;
 }
 
+function hasHealth() { return healthEntries().some(x => x.hrv != null || x.rhr != null); }
 function renderHealth() {
   const e = healthEntries(), h = healthStatus();
-  $("#hDate").value = iso(S.today);
-  const last = h?.last || {};
+  if (!hasHealth()) { $("#v-gezondheid").innerHTML = `<h2>Gezondheid en herstel</h2><p class="muted">Geen gezondheidsdata beschikbaar op deze versie van de app.</p>`; return; }
+  const last = h?.last || {}, f1 = v => v == null ? "—" : (+v).toFixed(1).replace(".", ",");
+  const avg = (k, n) => { const v = e.slice(-n).map(x => x[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const trend = (k, base, goodUp) => { const a7 = avg(k, 7); if (a7 == null || !base) return ""; const d = (a7 / base - 1) * 100;
+    const cls = Math.abs(d) < 3 ? "" : (d > 0) === goodUp ? "good" : "warn"; return `<span class="chip ${cls}">7 d ${d > 0 ? "+" : ""}${d.toFixed(0)}%</span>`; };
+  $("#healthSrc").textContent = S.wellFile.updated ? `bron ${S.wellFile.source} · ${new Date(S.wellFile.updated).toLocaleString("nl-NL", { dateStyle: "medium", timeStyle: "short" })}` : "";
   $("#healthStats").innerHTML = [
-    stat("Rusthartslag", last.rhr ?? "—", "bpm", h?.rB ? `gem. ${h.rB.toFixed(0)} (60 d)` : "nog geen basislijn"),
-    stat("HRV", last.hrv ?? "—", "ms", h?.hB ? `gem. ${h.hB.toFixed(0)} (60 d)` : "nog geen basislijn"),
-    stat("Slaap", last.sleep_h ?? "—", "uur", last.date ? `meting ${dShort(parseD(last.date))}` : "nog niets gemeten"),
+    stat("HRV", last.hrv ?? "—", "ms", (h?.hB ? `normaal ${h.hB.toFixed(0)} ` : "") + trend("hrv", h?.hB, true)),
+    stat("Rusthartslag", last.rhr ?? "—", "bpm", (h?.rB ? `normaal ${h.rB.toFixed(0)} ` : "") + trend("rhr", h?.rB, false)),
+    stat("Slaap", f1(last.sleep_h), "uur", `gem. 7 d ${f1(avg("sleep_h", 7))}`),
     stat("Gewicht", last.weight ?? 81, "kg", last.weight ? "" : "uit Strava-profiel"),
   ].join("");
-  const last60 = e.slice(-60), L = last60.map(x => dShort(parseD(x.date)));
-  const line = (k, color) => ({ type: "line", data: { labels: L, datasets: [{ data: last60.map(x => x[k] ?? null), borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 3, spanGaps: true, tension: .25 }] },
-    options: { scales: { x: { grid: { display: false } }, y: { grid: { color: css("--line") }, border: { display: false } } } } });
-  mk("cRhr", line("rhr", css("--bad"))); mk("cHrv", line("hrv", css("--dike")));
-  $("#healthTable").innerHTML = e.length ? `<tr><th>Datum</th><th class="r">Rust-HR</th><th class="r">HRV</th><th class="r">Slaap</th><th class="r">Gewicht</th><th class="r">Gevoel</th><th>Notitie</th><th>Bron</th></tr>` +
-    [...e].reverse().slice(0, 30).map(x => `<tr><td>${dShort(parseD(x.date))}</td><td class="r">${x.rhr ?? ""}</td><td class="r">${x.hrv ?? ""}</td><td class="r">${x.sleep_h ?? ""}</td><td class="r">${x.weight ?? ""}</td><td class="r">${x.feel ?? ""}</td><td style="white-space:normal">${esc(x.note || "")}</td><td class="muted">${x.src}</td></tr>`).join("")
-    : `<tr><td class="muted" style="white-space:normal">Nog geen metingen. Strava levert geen rusthartslag, HRV of slaap. Vul hierboven je ochtendmeting in, of koppel intervals.icu (zie README) zodat je Garmin/Apple Health-data automatisch binnenkomt.</td></tr>`;
+  const N = 90, win = e.slice(-N), L = win.map(x => dShort(parseD(x.date)));
+  const roll = k => win.map((x, i) => { const all = e.slice(0, e.length - win.length + i + 1).slice(-7).map(y => y[k]).filter(y => y != null); return all.length ? +(all.reduce((a, b) => a + b, 0) / all.length).toFixed(1) : null; });
+  const band = k => win.map((x, i) => { const end = e.length - win.length + i, v = e.slice(Math.max(0, end - 60), end).map(y => y[k]).filter(y => y != null);
+    if (v.length < 10) return [null, null]; const m = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length); return [m - sd, m + sd]; });
+  const chart = (id, k, col) => { const b = band(k);
+    mk(id, { type: "line", data: { labels: L, datasets: [
+      { label: "boven", data: b.map(x => x[1] && +x[1].toFixed(1)), borderWidth: 0, pointRadius: 0, fill: "+1", backgroundColor: css("--surface-2"), tension: .3, order: 3 },
+      { label: "onder", data: b.map(x => x[0] && +x[0].toFixed(1)), borderWidth: 0, pointRadius: 0, tension: .3, order: 3 },
+      { label: "dag", data: win.map(x => x[k] ?? null), borderWidth: 0, pointRadius: 2.5, pointBackgroundColor: col, pointBorderWidth: 0, showLine: false, order: 1 },
+      { label: "7 dagen", data: roll(k), borderColor: col, borderWidth: 2.5, pointRadius: 0, tension: .3, spanGaps: true, order: 0 }] },
+      options: { animation: false, plugins: { tooltip: { filter: i => i.datasetIndex >= 2 } }, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { grid: { color: css("--line") }, border: { display: false } } } } }); };
+  chart("cHrv", "hrv", css("--dike")); chart("cRhr", "rhr", css("--bad"));
+  const s30 = e.slice(-30);
+  mk("cSleep", { type: "bar", data: { labels: s30.map(x => dShort(parseD(x.date))), datasets: [
+      { label: "Slaap", data: s30.map(x => x.sleep_h ?? null), backgroundColor: s30.map(x => x.sleep_h != null && x.sleep_h < 6.5 ? css("--warn") : css("--series-1")), borderRadius: 3, order: 2 },
+      { label: "7 uur", type: "line", data: s30.map(() => 7), borderColor: css("--ink-3"), borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, order: 1 }] },
+    options: { scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 8 } }, y: { beginAtZero: true, grid: { color: css("--line") }, border: { display: false } } } } });
+  $("#healthTable").innerHTML = `<tr><th>Datum</th><th class="r">HRV</th><th class="r">Rust-HR</th><th class="r">Slaap</th></tr>` +
+    [...e].reverse().slice(0, 14).map(x => `<tr><td>${DOW[parseD(x.date).getDay()]} ${dShort(parseD(x.date))}</td><td class="r">${x.hrv ?? ""}</td><td class="r">${x.rhr ?? ""}</td><td class="r">${x.sleep_h != null ? f1(x.sleep_h) : ""}</td></tr>`).join("");
 }
 
 function renderNews() {
@@ -1003,6 +1019,7 @@ function renderNews() {
 }
 
 function renderAll() {
+  const gz = document.querySelector('nav.tabs a[href="#gezondheid"]'); if (gz) gz.hidden = !hasHealth();
   if (window.Chart) chartDefaults();
   renderHeader(); renderToday(); renderPlan(); renderNews();
   if (S.ready) route();
@@ -1031,19 +1048,7 @@ $("#importBtn").addEventListener("click", () => {
   catch (e) { $("#importMsg").textContent = "Kon niet importeren: " + e.message; }
 });
 $("#resetPlan").addEventListener("click", () => { try { localStorage.removeItem("planOverride"); } catch {} S.plan = S.basePlan; renderAll(); $("#importMsg").textContent = "ProRun-schema hersteld."; });
-$("#healthForm").addEventListener("submit", e => {
-  e.preventDefault();
-  const num = id => { const v = $(id).value; return v === "" ? null : Number(v); };
-  const entry = { date: $("#hDate").value, rhr: num("#hRhr"), hrv: num("#hHrv"), sleep_h: num("#hSleep"), weight: num("#hWeight"), feel: num("#hFeel"), note: $("#hNote").value.trim() };
-  const list = store.get("health", []).filter(x => x.date !== entry.date); list.push(entry);
-  const ok = store.set("health", list);
-  $("#hMsg").textContent = ok ? "Opgeslagen in deze browser." : "Opslaan lukt niet in deze browser (privémodus?).";
-  e.target.reset(); renderAll(); location.hash = "#gezondheid";
-});
-$("#hCopy").addEventListener("click", async () => {
-  const txt = JSON.stringify(store.get("health", []), null, 1);
-  try { await navigator.clipboard.writeText(txt); $("#hCopyMsg").textContent = "Gekopieerd."; } catch { $("#hCopyMsg").textContent = "Kopiëren niet toegestaan."; }
-});
+
 if ("serviceWorker" in navigator && location.protocol === "https:" && !location.hostname.endsWith("claude.ai") && !location.hostname.includes("claudeusercontent")) { navigator.serviceWorker.register("sw.js").catch(() => {}); }
 
 /* Vernieuwen: thuisscherm-apps (iOS) hervatten de oude pagina in plaats van te herladen */
