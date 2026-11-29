@@ -136,6 +136,15 @@ details.week .body { padding: 0 16px 8px; }
 .heatwrap .dl { display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; }
 .chartbox { position: relative; height: 240px; }
 .chartbox.tall { height: 290px; }
+.verdict { border-radius: var(--r); padding: 16px 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; background: var(--surface-2); color: var(--ink); }
+.verdict.good { background: var(--good-bg); color: var(--good); } .verdict.warn { background: var(--warn-bg); color: var(--warn); } .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+.verdict .big { font-family: var(--f-display); font-size: clamp(1.7rem, 7vw, 2.3rem); font-weight: 700; line-height: 1.05; }
+.verdict .sub { font-size: .85rem; margin-top: 4px; opacity: .9; }
+.verdict svg { width: 74px; height: 74px; display: block; }
+.strip svg { width: 100%; height: auto; display: block; }
+.milestone { height: 12px; background: var(--surface-2); border-radius: 6px; position: relative; margin-top: 8px; }
+.milestone b { position: absolute; inset: 0 auto 0 0; background: var(--river); border-radius: 6px; }
+.milestone i { position: absolute; top: -3px; width: 2px; height: 18px; background: var(--ink-3); }
 .brief { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--river); border-radius: var(--r); padding: 16px; display: grid; gap: 12px; }
 .brief h2 { font-size: 1.4rem; }
 .brief .rows { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
@@ -198,27 +207,11 @@ button.ghost { background: transparent; color: var(--river); }
 
 <!-- VANDAAG -->
 <section class="view" id="v-vandaag">
+  <div class="verdict" id="verdict"></div>
+  <div class="card" id="todayCard"></div>
+  <div class="card strip" id="weekStrip"></div>
   <div class="brief" id="brief"></div>
-  <div class="hero">
-    <div class="bib">
-      <div class="label">Two Rivers Marathon · Zaltbommel · zo 21 maart 2027 · start 10:00</div>
-      <div class="big num" id="daysLeft">—<span>dagen</span></div>
-      <div class="muted small" id="weeksLeft"></div>
-      <div class="phasebar" id="phaseBar" aria-hidden="true"></div>
-      <div class="small muted" id="phaseLabel" style="margin-top:6px"></div>
-      <svg class="dike" viewBox="0 0 320 70" aria-hidden="true"><path d="M0 52 C60 52 70 30 120 30 L200 30 C250 30 260 52 320 52 L320 70 L0 70Z" fill="var(--dike)" opacity=".18"/><path d="M0 62 Q80 56 160 62 T320 60 L320 70 L0 70Z" fill="var(--river)" opacity=".22"/></svg>
-    </div>
-    <div class="card" id="todayCard"></div>
-  </div>
-  <div class="grid" id="weekStats"></div>
-  <div>
-    <h2 style="margin-bottom:10px">Waar je op moet letten</h2>
-    <ul class="insights" id="topInsights"></ul>
-  </div>
-  <div class="card">
-    <div class="row" style="justify-content:space-between"><h3>Laatste activiteiten</h3><span class="small muted" id="syncInfo"></span></div>
-    <div class="scroll"><table id="recentTable"></table></div>
-  </div>
+  <div class="card" id="lastRun"></div>
 </section>
 
 <!-- SCHEMA -->
@@ -260,6 +253,11 @@ button.ghost { background: transparent; color: var(--river); }
   <div class="card">
     <h3>Andere sporten per week (minuten)</h3>
     <div class="chartbox"><canvas id="cCross" role="img" aria-label="Cross-training minuten per week"></canvas></div>
+  </div>
+  <div class="card"><h3>Mijlpaal: langste duurloop</h3><div id="milestone"></div></div>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><h3>Laatste activiteiten</h3><span class="small muted" id="syncInfo"></span></div>
+    <div class="scroll"><table id="recentTable"></table></div>
   </div>
   <div class="card"><h3>Per sport (afgelopen 12 weken)</h3><div class="scroll"><table id="sportTable"></table></div></div>
 </section>
@@ -609,12 +607,12 @@ const gridOpts = () => ({ x: { grid: { display: false } }, y: { beginAtZero: tru
 function renderHeader() {
   const days = Math.ceil((RACE - S.today) / DAY);
   $("#hdrCount").textContent = days > 0 ? `nog ${days} d` : days === 0 ? "RACEDAG" : "gefinisht";
-  $("#daysLeft").innerHTML = `${Math.max(0, days)}<span>dagen</span>`;
-  $("#weeksLeft").textContent = `${Math.floor(days / 7)} weken en ${days % 7} dagen tot de start`;
+  if ($("#daysLeft")) $("#daysLeft").innerHTML = `${Math.max(0, days)}<span>dagen</span>`;
+  if ($("#weeksLeft")) $("#weeksLeft").textContent = `${Math.floor(days / 7)} weken en ${days % 7} dagen tot de start`;
   const weeks = S.plan.weeks || [], curMon = iso(mondayOf(S.today));
   const idx = weeks.findIndex(w => w.start === curMon);
-  $("#phaseBar").innerHTML = weeks.map((w, i) => `<i class="${i < idx ? "done" : i === idx ? "now" : ""}" title="Week ${w.week} ${w.phase}"></i>`).join("");
-  $("#phaseLabel").textContent = idx >= 0 ? `Schemaweek ${idx + 1} van ${weeks.length}${weeks[idx].phase ? " · " + weeks[idx].phase : ""}` : weeks.length ? (S.today < parseD(weeks[0].start) ? `Schema start ${dShort(parseD(weeks[0].start))}` : "Schema afgelopen") : "";
+  if ($("#phaseBar")) $("#phaseBar").innerHTML = weeks.map((w, i) => `<i class="${i < idx ? "done" : i === idx ? "now" : ""}" title="Week ${w.week} ${w.phase}"></i>`).join("");
+  if ($("#phaseLabel")) $("#phaseLabel").textContent = idx >= 0 ? `Schemaweek ${idx + 1} van ${weeks.length}${weeks[idx].phase ? " · " + weeks[idx].phase : ""}` : weeks.length ? (S.today < parseD(weeks[0].start) ? `Schema start ${dShort(parseD(weeks[0].start))}` : "Schema afgelopen") : "";
 }
 
 function sessionRow(s, highlight) {
@@ -626,6 +624,65 @@ function sessionRow(s, highlight) {
   </div>`;
 }
 
+
+function renderVerdict(verdict, cls) {
+  const el = $("#verdict"); if (!el) return;
+  const rd = readiness(), days = Math.ceil((RACE - S.today) / DAY);
+  const col = css("--" + cls), r = 30, c = 2 * Math.PI * r;
+  el.className = "verdict " + cls;
+  el.innerHTML = `<div><div class="label" style="color:inherit;opacity:.8">Advies · ${DOW[S.today.getDay()]} ${dShort(S.today)} · nog ${Math.max(0, days)} dagen</div>
+      <div class="big">${esc(verdict)}</div><div class="sub">${rd.why.length ? "Let op: " + esc(rd.why.slice(0, 2).join(", ")) : "Geen signalen van vermoeidheid"}${rd.recent ? "" : " · geen recente ochtendmeting"}</div></div>
+    <svg viewBox="0 0 74 74" role="img" aria-label="Paraatheid ${rd.v} van 100"><circle cx="37" cy="37" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="7"/>
+      <circle cx="37" cy="37" r="${r}" fill="none" stroke="${col}" stroke-width="7" stroke-linecap="round" stroke-dasharray="${(c * rd.v / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 37 37)"/>
+      <text x="37" y="43" text-anchor="middle" font-size="19" font-weight="700" fill="${col}" font-family="${css("--f-display")}">${rd.v}</text></svg>`;
+}
+function renderWeekStrip() {
+  const el = $("#weekStrip"); if (!el) return;
+  const mon = mondayOf(S.today), wk = (S.plan.weeks || []).find(w => w.start === iso(mon)), days = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(mon.getTime() + i * DAY), k = iso(d), ses = (wk?.sessions || []).filter(s => s.date === k);
+    const acts = S.acts.filter(a => a.date.slice(0, 10) === k);
+    days.push({ d, k, plan: ses.filter(s => !["rest", "cross"].includes(s.type)).reduce((t, s) => t + (s.type === "race" ? 42.2 : (s.km || 0)), 0),
+      planCross: ses.some(s => s.type === "cross"), ran: acts.filter(a => RUN.has(a.sport)).reduce((t, a) => t + a.km, 0),
+      cross: acts.filter(a => !RUN.has(a.sport)).reduce((t, a) => t + (a.moving_s || 0) / 60, 0), type: ses.find(s => !["rest", "cross"].includes(s.type))?.type });
+  }
+  const max = Math.max(8, ...days.map(x => Math.max(x.plan, x.ran))), W = Math.max(300, el.clientWidth - 34 || 600), H = 150, cw = W / 7, base = H - 34, hgt = base - 22;
+  const y = v => base - v / max * hgt;
+  const doneKm = days.reduce((t, x) => t + x.ran, 0), planKm = wk ? planWeekKm(mon) : null;
+  const ci = Math.round((S.today - mon) / DAY);
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><h3>${wk ? `Week ${wk.week}${wk.phase ? " · " + esc(wk.phase) : ""}` : "Deze week"}</h3>
+      <span class="num small"><b>${doneKm.toFixed(0)}</b>${planKm != null ? ` / ${planKm.toFixed(0)}` : ""} km</span></div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekoverzicht: gepland en gelopen per dag" style="margin-top:6px">
+    ${days.map((x, i) => { const cx = i * cw, bw = Math.min(34, cw * .55), bx = cx + (cw - bw) / 2, past = x.d < S.today, today = i === ci;
+      const missed = past && x.plan > 0 && x.ran === 0;
+      return `${today ? `<rect x="${cx + 2}" y="2" width="${cw - 4}" height="${H - 4}" rx="8" fill="${css("--river-soft")}"/>` : ""}
+        ${x.plan ? `<rect x="${bx}" y="${y(x.plan)}" width="${bw}" height="${base - y(x.plan)}" rx="3" fill="none" stroke="${missed ? css("--bad") : css("--ink-3")}" stroke-width="1.5" stroke-dasharray="4 3"/>` : ""}
+        ${x.ran ? `<rect x="${bx + 3}" y="${y(x.ran)}" width="${bw - 6}" height="${base - y(x.ran)}" rx="2" fill="${css("--series-1")}"/>` : ""}
+        ${x.cross ? `<rect x="${bx}" y="${base + 2}" width="${bw}" height="5" rx="2" fill="${css("--series-2")}"><title>${Math.round(x.cross)} min andere sport</title></rect>` : x.planCross ? `<rect x="${bx}" y="${base + 2}" width="${bw}" height="5" rx="2" fill="none" stroke="${css("--series-2")}" stroke-dasharray="3 2"/>` : ""}
+        <text x="${cx + cw / 2}" y="${base - Math.max(x.plan, x.ran) / max * hgt - 5}" text-anchor="middle" font-size="12" font-weight="600" fill="${css("--ink-2")}">${x.ran ? x.ran.toFixed(0) : x.plan ? x.plan.toFixed(0) : ""}</text>
+        <text x="${cx + cw / 2}" y="${H - 10}" text-anchor="middle" font-size="12" font-weight="${today ? 700 : 500}" fill="${today ? css("--river") : css("--ink-3")}">${DOW[x.d.getDay()]}</text>`; }).join("")}
+    </svg>
+    <div class="legend"><span><i style="background:none;border:1.5px dashed var(--ink-3);height:9px;width:10px"></i>gepland</span><span><i class="box" style="background:var(--series-1)"></i>gelopen</span><span><i style="background:var(--series-2)"></i>schaatsen/overig</span>${wk ? "" : `<span>schema start ${dShort(parseD((S.plan.weeks || [])[0]?.start || iso(S.today)))}</span>`}</div>`;
+}
+function renderLastRun() {
+  const el = $("#lastRun"); if (!el) return;
+  const a = [...S.acts].reverse().find(x => RUN.has(x.sport)); if (!a) { el.hidden = true; return; }
+  const d = parseD(a.date), ago = Math.round((S.today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / DAY), p = paces(), pace = a.moving_s / a.km;
+  const vsMp = Math.round(pace - p.mp), zone = pace <= p.I[1] ? "interval" : pace <= p.T[1] ? "tempo" : pace <= p.mp + 10 ? "marathontempo" : pace <= p.E[1] ? "rustig" : "heel rustig";
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><div class="label">Laatste loop · ${ago === 0 ? "vandaag" : ago === 1 ? "gisteren" : ago + " dagen geleden"}</div><a href="#voortgang" class="small">Alle activiteiten</a></div>
+    <div class="row" style="justify-content:space-between;margin-top:4px"><b>${esc(a.name)}</b><span class="num"><b>${a.km.toFixed(1)} km</b> · ${fmtPace(pace)}/km${a.hr ? ` · ${Math.round(a.hr)} bpm` : ""}</span></div>
+    <div class="small muted">${zone} · ${vsMp > 0 ? vsMp + " s/km langzamer" : -vsMp + " s/km sneller"} dan je marathontempo (${fmtPace(p.mp)}).</div>`;
+}
+function renderMilestone() {
+  const el = $("#milestone"); if (!el) return;
+  const runs = S.acts.filter(a => RUN.has(a.sport) && parseD(a.date) >= new Date(S.today.getTime() - 28 * DAY));
+  const best = runs.reduce((m, a) => a.km > m.km ? a : m, { km: 0 }), goal = 32, pct = Math.min(100, best.km / goal * 100);
+  const nextLong = planSessions().filter(s => s.type === "long" && parseD(s.date) >= S.today && s.km > best.km).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const firstGoal = planSessions().find(s => s.type === "long" && s.km >= 30);
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><span class="num"><b>${best.km.toFixed(1)} km</b> <span class="muted">langste in 4 weken</span></span><span class="num muted">doel ${goal} km</span></div>
+    <div class="milestone"><b style="width:${pct.toFixed(1)}%"></b>${[21.1, 25, 30].map(k => `<i style="left:${(k / goal * 100).toFixed(1)}%" title="${k} km"></i>`).join("")}</div>
+    <p class="small muted" style="margin-top:8px">Streepjes: halve marathon, 25 en 30 km. ${nextLong ? `Volgende stap: ${nextLong.km} km op ${DOW[parseD(nextLong.date).getDay()]} ${dShort(parseD(nextLong.date))}.` : ""}${firstGoal ? ` Eerste loop van 30+ km: ${dShort(parseD(firstGoal.date))}.` : ""}</p>`;
+}
 
 /* ===== Dagelijkse analyse: schema, vorm, gezondheid + max. 2 aanwijzingen ===== */
 function renderBrief() {
@@ -683,12 +740,13 @@ function renderBrief() {
   if (cur.tsb < -20 && tips.length < 2) tips.push("Je bent flink vermoeid. Plan binnen 3 dagen een echte rustdag.");
   if (missed.length && tips.length < 2) tips.push(`Haal gemiste trainingen niet in, ${missed.some(s => s.type === "long") ? "ook de lange duurloop niet: " : ""}ga gewoon verder met het schema.`);
   if (tomorrowS && isHard(tomorrowS) && tips.length < 2) tips.push(`Morgen staat ${name(tomorrowS)} (${tomorrowS.km} km) gepland: vandaag niet schaatsen en op tijd naar bed.`);
-  if (first && first > S.today && tips.length < 2) { const w1 = (S.plan.weeks[0]?.sessions || []).reduce((a, s) => a + (s.km || 0), 0); if (doneKm7 > w1 * 1.3) tips.push(`Je liep de afgelopen week ${doneKm7.toFixed(0)} km; week 1 van het schema is maar ${w1.toFixed(0)} km. Gezien je lage HRV is die terugval nu welkom: gebruik week 1 als herstelweek en voeg pas extra rustige lopen toe als je HRV weer boven ${hB ? Math.round(hB) : 43} ms zit.`); else if (doneKm7 < w1 * 0.85) tips.push(`Bouw deze week op naar ±${Math.round(w1 * 0.9)} km, zodat week 1 (${w1.toFixed(0)} km) geen sprong wordt.`); }
+  if (first && first > S.today && tips.length < 2) { const w1 = (S.plan.weeks[0]?.sessions || []).reduce((a, s) => a + (s.km || 0), 0); if (doneKm7 > w1 * 1.3) tips.push(`Je liep de afgelopen week ${doneKm7.toFixed(0)} km; week 1 van het schema is maar ${w1.toFixed(0)} km. ${hrvLow ? `Gezien je lage HRV is die terugval nu welkom: gebruik week 1 als herstelweek en voeg pas extra rustige lopen toe als je HRV weer boven ${Math.round(hB)} ms zit.` : "Die terugval is prima: gebruik week 1 als rustige instap en houd de lopen echt rustig."}`); else if (doneKm7 < w1 * 0.85) tips.push(`Bouw deze week op naar ±${Math.round(w1 * 0.9)} km, zodat week 1 (${w1.toFixed(0)} km) geen sprong wordt.`); }
   if (sleepLow && tips.length < 2) tips.push("Je sliep minder dan 6,5 uur. Vanavond een half uur eerder naar bed levert meer op dan een extra training.");
   if (!tips.length) tips.push(todayS ? `Doe vandaag de ${name(todayS)} zoals gepland${todayS.type === "easy" ? `, en houd hem echt rustig (${E})` : ""}.` : `Rustdag of rustig bewegen. Rustige lopen op ${E}.`);
-  el.innerHTML = `<div class="row" style="justify-content:space-between"><h2>Analyse van vandaag <span style="color:var(--ink-3);font-weight:500">· ${DOW[S.today.getDay()]} ${dShort(S.today)}</span></h2><span class="chip ${cls}">${esc(verdict)}</span></div>
+  renderVerdict(verdict, cls);
+  el.innerHTML = `<h2>Waarom</h2>
     <div class="rows"><div><b>Schema</b>${esc(schemaTxt)}</div><div><b>Vorm</b>${esc(vormTxt)}</div><div><b>Gezondheid</b>${esc(gezTxt)}</div></div>
-    <div><div class="label" style="margin-bottom:6px">Aanwijzingen</div><ol>${tips.slice(0, 2).map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
+    <div><div class="label" style="margin-bottom:6px">Tips voor vandaag</div><ol>${tips.slice(0, 2).map(x => `<li>${esc(x)}</li>`).join("")}</ol></div>`;
 }
 function renderToday() {
   renderBrief();
@@ -699,20 +757,11 @@ function renderToday() {
   if (cur.tsb < -20 || (h && h.flags.length >= 2)) ready = ["bad", "Neem het rustig vandaag"];
   else if (cur.tsb < -10 || (h && h.flags.length)) ready = ["warn", "Let op vermoeidheid"];
   $("#todayCard").innerHTML = `
-    <div class="row" style="justify-content:space-between"><div class="label">Vandaag · ${DOW[S.today.getDay()]} ${dShort(S.today)}</div><span class="chip ${ready[0]}">${ready[1]}</span></div>
+    <div class="label">Vandaag · ${DOW[S.today.getDay()]} ${dShort(S.today)}</div>
     ${today.length ? today.map(s => sessionRow(s)).join("") : `<p class="muted">Niets gepland.</p>`}
     ${next.length ? `<div class="label" style="margin-top:8px">Morgen</div>${next.map(s => sessionRow(s)).join("")}` : ""}`;
 
-  const wk = weekBuckets(1)[0], planned = planWeekKm(mondayOf(S.today));
-  const ctl = cur.ctl || 0, w4 = weekBuckets(4, 1);
-  $("#weekStats").innerHTML = [
-    stat("Deze week", wk.runKm.toFixed(1), "km", planned != null ? `van ${planned.toFixed(0)} km gepland` : `${wk.runs} lopen`),
-    stat("Gem. per week", (w4.reduce((s, w) => s + w.runKm, 0) / 4).toFixed(0), "km", "4 afgeronde weken"),
-    stat("Langste loop", Math.max(wk.longest, ...w4.map(w => w.longest)).toFixed(1), "km", "laatste 4 weken"),
-    stat("Fitheid", ctl.toFixed(0), "CTL", `vorm ${(cur.tsb || 0) > 0 ? "+" : ""}${(cur.tsb || 0).toFixed(0)}`),
-  ].join("");
-  const ins = insights();
-  $("#topInsights").innerHTML = ins.filter(i => i[0] !== "good" && i[0] !== "river").slice(0, 3).map(insightLi).join("") || ins.slice(0, 2).map(insightLi).join("");
+  renderWeekStrip(); renderLastRun();
   const recent = [...S.acts].reverse().slice(0, 8);
   $("#recentTable").innerHTML = `<tr><th>Datum</th><th>Sport</th><th>Naam</th><th class="r">Afstand</th><th class="r">Tempo</th><th class="r">Belasting</th></tr>` +
     recent.map(a => `<tr><td>${DOW[parseD(a.date).getDay()]} ${dShort(parseD(a.date))}</td><td>${SPORT_NL[a.sport] || a.sport}</td><td style="white-space:normal;min-width:140px">${esc(a.name)}</td><td class="r">${a.km ? a.km.toFixed(1) + " km" : "—"}</td><td class="r">${RUN.has(a.sport) && a.km ? fmtPace(a.moving_s / a.km) : fmtTime(a.moving_s).replace(/^0:/, "")}</td><td class="r">${Math.round(loadOf(a))}</td></tr>`).join("");
@@ -747,7 +796,7 @@ function renderPlan() {
 }
 
 function renderProgress() {
-  renderHeatmap();
+  renderHeatmap(); renderMilestone();
   const w = weekBuckets(20), labels = w.map(x => dShort(x.mon));
   const planned = w.map(x => planWeekKm(x.mon)), plannedLong = w.map(x => planWeekLong(x.mon));
   // toon ook komende geplande weken
