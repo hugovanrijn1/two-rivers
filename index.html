@@ -915,10 +915,10 @@ function renderAnalysis() {
     const tx = x.getPixelForValue(nH - 1); ctx.strokeStyle = css("--ink-3"); ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(tx, a.top); ctx.lineTo(tx, a.bottom); ctx.stroke();
     ctx.setLineDash([]); ctx.fillStyle = css("--ink-3"); ctx.textBaseline = "bottom"; ctx.fillText("vandaag", tx + 3, a.bottom - 2); ctx.restore(); } };
   mk("cRoute", { type: "line", data: { labels: L, datasets: [
-      { label: "Fitheid", data: all.map((x, i) => i < nH ? +x.ctl.toFixed(1) : null), borderColor: css("--river"), borderWidth: 2.5, pointRadius: 0, tension: .3, fill: { target: "origin", above: css("--river-soft") } },
+      { label: "Fitheid", data: all.map((x, i) => i < nH ? +x.ctl.toFixed(1) : null), borderColor: css("--river"), borderWidth: 2.5, pointRadius: 0, tension: .3, order: 1 },
       { label: "Projectie fitheid", data: all.map((x, i) => i >= nH - 1 ? +x.ctl.toFixed(1) : null), borderColor: css("--river"), borderDash: [6, 5], borderWidth: 2, pointRadius: 0, tension: .3 },
-      { label: "Vorm", data: all.map(x => +x.tsb.toFixed(1)), borderColor: css("--series-2"), borderWidth: 1.5, pointRadius: all.map((x, i) => i === all.length - 1 ? 5 : 0), pointBackgroundColor: css("--series-2"), tension: .3 }] },
-    plugins: [phasePlugin], options: { scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 9 } }, y: { grid: { color: css("--line") }, border: { display: false } } } } });
+      { label: "Vorm", order: 0, data: all.map(x => +x.tsb.toFixed(1)), borderColor: css("--series-2"), borderWidth: 1.5, pointRadius: all.map((x, i) => i === all.length - 1 ? 5 : 0), pointBackgroundColor: css("--series-2"), tension: .3 }] },
+    plugins: [phasePlugin], options: { animation: false, scales: { x: { grid: { display: false }, ticks: { maxTicksLimit: 9 } }, y: { suggestedMax: Math.ceil(Math.max(...all.map(x => x.ctl)) * 1.35), grid: { color: css("--line") }, border: { display: false } } } } });
   const end = proj.at(-1);
   $("#routeNote").innerHTML = end ? `Volg je het schema, dan kom je op racedag uit op fitheid <b>${end.ctl.toFixed(0)}</b> (nu ${cur.ctl.toFixed(0)}) en vorm <b>${end.tsb > 0 ? "+" : ""}${end.tsb.toFixed(0)}</b>. ${end.tsb >= 5 && end.tsb <= 25 ? "Dat is fris en uitgerust: precies goed." : end.tsb > 25 ? "Erg fris; je verliest misschien wat fitheid in de taper." : "Nog niet fris genoeg; de taper zou langer of lichter kunnen."} Schatting: geplande km × je gemiddelde belasting per km (${loadPerKm().toFixed(1)}), zwaarder voor tempo/interval.` : "";
   // --- dumbbell
